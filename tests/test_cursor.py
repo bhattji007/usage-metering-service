@@ -16,7 +16,9 @@ from app.query.cursor import Cursor, InvalidCursorError, decode_cursor, encode_c
 
 
 def test_roundtrip_preserves_timestamp_and_id_exactly():
-    original = Cursor(occurred_at=datetime(2026, 3, 1, 7, 45, 12, 345678, tzinfo=UTC), event_id=98765)
+    original = Cursor(
+        occurred_at=datetime(2026, 3, 1, 7, 45, 12, 345678, tzinfo=UTC), event_id=98765
+    )
     assert decode_cursor(encode_cursor(original)) == original
 
 

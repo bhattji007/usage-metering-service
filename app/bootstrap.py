@@ -80,7 +80,9 @@ def upsert_metrics(conn: psycopg.Connection) -> None:
         )
 
 
-def upsert_tenant(conn: psycopg.Connection, public_id: str, name: str, plan: str = "standard") -> int:
+def upsert_tenant(
+    conn: psycopg.Connection, public_id: str, name: str, plan: str = "standard"
+) -> int:
     with conn.cursor() as cur:
         cur.execute(
             """

@@ -52,7 +52,9 @@ class Settings(BaseSettings):
     # a request waits at most `max_wait_ms` before its batch is flushed, and a
     # batch never exceeds `max_rows`.
     ingest_batch_max_rows: int = Field(default=5000, ge=1)
-    ingest_batch_max_wait_ms: int = Field(default=25, ge=1)
+    # 0 = pure self-clocking batching (the default, and the right choice for
+    # latency). Raise it to add a fixed linger that trades p50 for batch size.
+    ingest_batch_max_wait_ms: int = Field(default=0, ge=0)
 
     # Hard bound on in-flight, not-yet-durable events per API worker. When this
     # is hit the service returns 429 instead of growing memory without limit --

@@ -86,19 +86,29 @@ GRANT USAGE ON SCHEMA public TO usage_app, usage_ingest;
 GRANT SELECT ON events, usage_rollup_hourly, metrics TO usage_app;
 
 -- WRITE role: writes facts, claims idempotency keys, maintains rollups,
--- resolves API keys. Explicitly NOT granted SELECT on events or the rollups --
--- the ingest path never needs to read tenant history, so it cannot.
+-- resolves API keys.
+--
+-- Note what is absent: INSERT on events but NO SELECT. The ingest path never
+-- reads tenant history, so a bug or injection on the write path cannot
+-- exfiltrate events -- not because it is filtered, but because the privilege
+-- does not exist.
 GRANT INSERT                     ON events              TO usage_ingest;
-GRANT INSERT, UPDATE             ON usage_rollup_hourly TO usage_ingest;
+GRANT INSERT, SELECT, UPDATE     ON usage_rollup_hourly TO usage_ingest;
 GRANT INSERT, SELECT, DELETE     ON ingest_keys         TO usage_ingest;
 GRANT SELECT, INSERT             ON metrics             TO usage_ingest;
 GRANT SELECT                     ON tenants, api_keys   TO usage_ingest;
 
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO usage_ingest;
 
--- The UPSERT in the ingest writer needs to read the row it is updating as part
--- of ON CONFLICT DO UPDATE; that is covered by the UPDATE privilege, not
--- SELECT, because the predicate only references the conflicting row.
+-- SELECT on usage_rollup_hourly is NOT redundant with UPDATE, and the reason is
+-- easy to get wrong: the rollup upsert's SET clause is
+--     event_count = r.event_count + EXCLUDED.event_count
+-- which *reads* r.event_count. ON CONFLICT DO UPDATE therefore requires SELECT
+-- on every column referenced in SET or WHERE, and without it the whole ingest
+-- flush fails with "permission denied for table usage_rollup_hourly".
+--
+-- The rollup holds only aggregates, never per-event detail, so this grant is a
+-- much smaller concession than SELECT on events would be.
 
 GRANT EXECUTE ON FUNCTION ensure_events_partition(date)          TO usage_ingest;
 GRANT EXECUTE ON FUNCTION ensure_events_partitions(date, date)   TO usage_ingest;
@@ -106,6 +116,36 @@ GRANT EXECUTE ON FUNCTION ensure_rollup_partition(date)          TO usage_ingest
 GRANT EXECUTE ON FUNCTION ensure_rollup_partitions(date, date)   TO usage_ingest;
 GRANT EXECUTE ON FUNCTION sweep_ingest_keys(interval, integer)   TO usage_ingest;
 GRANT EXECUTE ON FUNCTION current_tenant_id()                    TO usage_app, usage_ingest;
+
+-- ---------------------------------------------------------------------------
+-- Health probe for the default partition.
+--
+-- /health/ready must verify that events_default is empty (anything in it means
+-- a write landed on a day with no partition). Doing that with a plain
+-- `SELECT count(*) FROM events_default` would require granting the ingest role
+-- SELECT on a partition of events -- and because privileges on a partition are
+-- checked independently of the parent, that grant would also let the write path
+-- read a day's worth of raw tenant events. For a health check. That is a bad
+-- trade.
+--
+-- SECURITY DEFINER runs the count as the table owner and returns a single
+-- integer, so the caller gains the answer and no new read access.
+-- `search_path` is pinned because a SECURITY DEFINER function with a mutable
+-- search_path is a textbook privilege-escalation vector: a caller who can
+-- create objects could shadow `events_default` and have it executed as the
+-- owner.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION default_partition_rows()
+RETURNS bigint
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+    SELECT count(*) FROM ONLY public.events_default
+$$;
+
+REVOKE EXECUTE ON FUNCTION default_partition_rows() FROM PUBLIC;
+GRANT  EXECUTE ON FUNCTION default_partition_rows() TO usage_ingest;
 
 -- Future partitions inherit grants from the parent automatically for
 -- partitioned tables, so no DEFAULT PRIVILEGES juggling is required.
