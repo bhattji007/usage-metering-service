@@ -123,6 +123,58 @@ Authentication uses an API key sent as a bearer token in the `Authorization`
 header. The tenant is derived from the key; there is no tenant parameter
 anywhere in the API.
 
+## Key decisions
+
+| Decision | Why |
+|---|---|
+| `events` is RANGE-partitioned **by day on `occurred_at`** | Retention becomes `DROP TABLE`, not a multi-hour `DELETE` + bloat. Measured pruning: `Subplans Removed: 96` of 104 partitions for a 7-day window. Partitioning by tenant would prune the tenant but still scan all of time |
+| Exact **hourly rollups**, upserted in the same transaction as the event `COPY` | Makes query cost proportional to the *answer* size (buckets × metrics), not the *input* size. No watermark, no lag, and reads never union rollup + raw |
+| The planner falls back to raw events for **non-whole-hour timezones** | `Asia/Kolkata` is UTC+05:30, so an IST day starts at 18:30 UTC — mid-bucket. Summing whole hourly buckets would produce a plausible, wrong invoice |
+| Idempotency lives in a **bounded side table**, not a unique index on `events` | A unique index on a partitioned table must contain the partition key, so it would only enforce uniqueness *within* a partition — it would look like it works and quietly not |
+| **Keyset pagination**, never `OFFSET` | Page cost is constant at any depth; `OFFSET` walks and discards every skipped row |
+| **Two database roles + row-level security** | The write role has no `SELECT` on `events` at all, and the read path fails closed: no tenant scope set returns zero rows, not all rows |
+| Narrow columns: `tenant_id int`, `metric_id smallint`, `quantity bigint` | Width is multiplied by 50M rows and by every index entry. Integer quantities also keep billing sums exact and order-independent |
+| Plain SQL migrations with a **checksum ledger**, not Alembic | Partitioned DDL, RLS policies and grants do not autogenerate; the runner adds ordering, exactly-once, an advisory lock and drift detection |
+
+Full reasoning, including the alternatives rejected and why:
+**[`docs/DESIGN.md`](docs/DESIGN.md)**.
+
+## Numbers measured
+
+Against the seeded 50,000,040-event / 500-tenant / 90-day dataset:
+
+| | Measured |
+|---|---|
+| Dashboard query (30 days, daily, by metric, largest tenant) | **9.3 ms** — vs **7278 ms** from raw events |
+| Billing query (90 days, monthly, by metric) | **85.9 ms** |
+| Read load, 50 concurrent VUs | **1,053 req/s**, p95 **60 ms**, 0 errors |
+| Write load, 100 concurrent VUs | **76,568 durable events/s**, p95 **57 ms**, 0 errors |
+| Mixed read + write | reads p95 **52 ms** while writing, 0 errors |
+| Deep pagination (page ~5,000) | **0.77 ms** — vs **360 ms** with `OFFSET` |
+| Seed 50M events from empty | **4 min 57 s** |
+| Storage | **8.85 GB** (78.3 heap + 72.2 index bytes/event) |
+| Tests | **75 passing** against a real PostgreSQL |
+
+**How these were established.** `make explain` captures
+`EXPLAIN (ANALYZE, BUFFERS)` for all nine query shapes — the rollup query reads
+249 buffers against 2,090,805 for the raw equivalent, which is the real
+difference rather than the wall clock. `make bench` runs k6 with tenant
+selection Zipf-weighted to match the data skew, so load lands on the hot
+keyspace instead of near-empty tenants. `make test` covers correctness under
+concurrency. The seeder reconciles rollup totals against raw totals across all
+50M rows and exits non-zero if they disagree.
+
+**What breaks first at 10×.** The synchronous rollup upsert: concurrent flushes
+serialise on hot `(tenant, hour, metric)` rows and the largest tenant is 12.6%
+of traffic — the fix is an append-only delta table plus a compactor. After that
+the API process, which is already the limiter at 2.6k–4.3k req/s while the
+database is nowhere near saturated; then the idempotency ledger, single-primary
+write capacity, and index write amplification.
+
+Every number above, the full plans, the methodology, and an A/B test that
+**disproved** one of my own design assumptions:
+**[`docs/BENCHMARKS.md`](docs/BENCHMARKS.md)**.
+
 ## Configuration
 
 Every value has a working default, so `make up` needs no configuration. To
