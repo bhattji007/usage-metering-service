@@ -223,6 +223,11 @@ def _seed_tenants(conn: psycopg.Connection, n_tenants: int) -> None:
             "INSERT INTO metrics (key, unit) VALUES (%s, %s) ON CONFLICT (key) DO NOTHING",
             DEFAULT_METRICS,
         )
+        # DO NOTHING, not DO UPDATE: tenant_id 1 already exists as the demo
+        # tenant created at migration time. Overwriting its public_id renamed
+        # "ten_demo" to "ten_seed_0001" and made the README's quickstart example
+        # return a million seeded events instead of the one the reader just
+        # wrote. Seeding should add tenants, not re-identify existing ones.
         rows = [
             (i, f"ten_seed_{i:04d}", f"Seed Tenant {i}", "enterprise" if i <= 10 else "standard")
             for i in range(1, n_tenants + 1)
@@ -231,7 +236,7 @@ def _seed_tenants(conn: psycopg.Connection, n_tenants: int) -> None:
             """
             INSERT INTO tenants (tenant_id, public_id, name, plan)
             VALUES (%s, %s, %s, %s)
-            ON CONFLICT (tenant_id) DO UPDATE SET public_id = EXCLUDED.public_id
+            ON CONFLICT (tenant_id) DO NOTHING
             """,
             rows,
         )

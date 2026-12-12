@@ -7,8 +7,14 @@ Python 3.12 · FastAPI · PostgreSQL 17.
 
 ## Requirements
 
-Docker with Compose v2. Nothing else — Python, PostgreSQL and every dependency
-run inside containers.
+- **Docker** with Compose v2
+- **make**, **bash** and **curl** on the host — `make up` uses all three
+
+Python, PostgreSQL and every application dependency run inside containers, so
+none of those need to be installed.
+
+> **Windows:** use WSL2 or Git Bash. The Makefile needs a POSIX shell, so
+> PowerShell and `cmd` will not work. macOS and Linux work as written.
 
 ## Start it
 
@@ -39,6 +45,7 @@ API docs: <http://localhost:8000/docs>
 | `make logs` | Tail API logs |
 | `make down` | Stop everything, keep data |
 | `make reset` | Stop everything and destroy the data volume |
+| `make clean` | `make reset` plus removal of the images built by this project |
 
 Run `make` with no arguments to list these.
 
@@ -81,8 +88,23 @@ curl -s -G localhost:8000/v1/usage/summary \
   -d granularity=day -d group_by_metric=true
 ```
 
+List the raw events behind that summary (`start` and `end` are required):
+
+```bash
+curl -s -G localhost:8000/v1/usage/events \
+  -H "Authorization: Bearer $R" \
+  --data-urlencode "start=$(date -u -v-1d +%FT%TZ)" \
+  --data-urlencode "end=$(date -u -v+1d +%FT%TZ)" \
+  -d limit=10
+```
+
 > On Linux, substitute `date -u -d '1 day ago' +%FT%TZ` and
 > `date -u -d '1 day' +%FT%TZ`.
+
+> **If you have already run `make seed` or `make seed-small`**, the demo tenant
+> is also seed tenant #1 — the largest tenant in the generated dataset — so
+> these queries return the seeded history alongside your own event. Narrow
+> `start`/`end` to the last few minutes to see just what you wrote.
 
 ## Endpoints
 
@@ -91,14 +113,15 @@ curl -s -G localhost:8000/v1/usage/summary \
 | `POST /v1/events` | Record one event |
 | `POST /v1/events/batch` | Record up to 1000 events in one transaction |
 | `GET /v1/usage/summary` | Aggregated usage over a time range |
-| `GET /v1/usage/events` | Raw events, newest first, keyset paginated |
+| `GET /v1/usage/events` | Raw events, newest first, keyset paginated. `start` and `end` are required |
 | `GET /v1/usage/metrics` | Metric registry |
 | `GET /health/live` | Liveness (no database access) |
 | `GET /health/ready` | Readiness + ingest statistics |
 | `GET /metrics` | Prometheus metrics |
 
-Authentication is `Authorization: Bearer <api key>`. The tenant is derived from
-the key; there is no tenant parameter anywhere in the API.
+Authentication uses an API key sent as a bearer token in the `Authorization`
+header. The tenant is derived from the key; there is no tenant parameter
+anywhere in the API.
 
 ## Configuration
 
@@ -120,8 +143,12 @@ cp .env.example .env
 
 ## Running tests outside Docker
 
+Requires Python 3.12 or newer on the host (`python3 --version` to check; many
+systems ship an older `python3`, in which case install 3.12+ or just use
+`make test`, which needs no local Python at all).
+
 ```bash
-python3.12 -m venv .venv
+python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt -r requirements-dev.txt
 make up                 # the tests need a running database
 .venv/bin/pytest -q
