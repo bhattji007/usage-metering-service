@@ -1,0 +1,157 @@
+name: usage-metering
+
+# ---------------------------------------------------------------------------
+# One command to run everything:   make up    (== docker compose up -d --build)
+#
+# Service graph:
+#   db  --(healthy)-->  migrate  --(completed ok)-->  api
+#
+# `migrate` is a one-shot container rather than an api entrypoint step so that
+# scaling the api to N replicas cannot run N concurrent migrations against the
+# same database.
+# ---------------------------------------------------------------------------
+
+x-db-env: &db-env
+  POSTGRES_HOST: db
+  POSTGRES_PORT: "5432"
+  POSTGRES_DB: ${POSTGRES_DB:-usage}
+  POSTGRES_ADMIN_USER: ${POSTGRES_USER:-postgres}
+  POSTGRES_ADMIN_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+  APP_DB_PASSWORD: ${APP_DB_PASSWORD:-app_pw_local}
+  INGEST_DB_PASSWORD: ${INGEST_DB_PASSWORD:-ingest_pw_local}
+
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: usage-db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-usage}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      # Bulk-load friendly initdb: C collation makes text comparisons a memcmp
+      # instead of an ICU call. Irrelevant for our int/timestamp keys, but it
+      # removes collation-version warnings and speeds up the metrics unique index.
+      POSTGRES_INITDB_ARGS: "--data-checksums --locale=C --encoding=UTF8"
+    command:
+      - postgres
+      - -c
+      - config_file=/etc/postgresql/postgresql.conf
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    shm_size: 1gb          # Default 64MB caps parallel workers' shared memory
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-usage}"]
+      interval: 2s
+      timeout: 3s
+      retries: 40
+      start_period: 5s
+    deploy:
+      resources:
+        limits:
+          cpus: "6"
+          memory: 6g
+
+  migrate:
+    build:
+      context: .
+    container_name: usage-migrate
+    environment: *db-env
+    command: ["python", "-m", "app.migrate"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build:
+      context: .
+    environment:
+      <<: *db-env
+      API_WORKERS: ${API_WORKERS:-3}
+      INGEST_BATCH_MAX_ROWS: ${INGEST_BATCH_MAX_ROWS:-5000}
+      INGEST_BATCH_MAX_WAIT_MS: ${INGEST_BATCH_MAX_WAIT_MS:-25}
+      INGEST_QUEUE_MAX_ROWS: ${INGEST_QUEUE_MAX_ROWS:-50000}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    command:
+      - sh
+      - -c
+      - >
+        exec python -m uvicorn app.main:app
+        --host 0.0.0.0 --port 8000
+        --workers ${API_WORKERS:-3}
+        --log-level ${LOG_LEVEL:-info}
+        --no-access-log
+    ports:
+      - "${API_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/health/live').status==200 else 1)\""]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          cpus: "3"
+          memory: 2g
+
+  # --- one-shot utilities (opt-in via profiles) ----------------------------
+
+  seeder:
+    build:
+      context: .
+    profiles: ["seed"]
+    environment:
+      <<: *db-env
+      SEED_EVENTS: ${SEED_EVENTS:-50000000}
+      SEED_TENANTS: ${SEED_TENANTS:-500}
+      SEED_DAYS: ${SEED_DAYS:-90}
+      SEED_WORKERS: ${SEED_WORKERS:-6}
+    command: ["python", "-m", "seed.seed"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    deploy:
+      resources:
+        limits:
+          cpus: "6"
+          memory: 2g
+
+  tests:
+    build:
+      context: .
+    profiles: ["test"]
+    environment:
+      <<: *db-env
+      POSTGRES_DB: usage_test
+      TEST_MODE: "1"
+    command: ["pytest", "-q", "--color=yes"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  k6:
+    image: grafana/k6:0.55.0
+    profiles: ["bench"]
+    environment:
+      BASE_URL: http://api:8000
+      K6_WRITE_KEY: ${K6_WRITE_KEY:-}
+      K6_READ_KEY: ${K6_READ_KEY:-}
+    volumes:
+      - ./bench/k6:/scripts:ro
+      - ./bench/results:/results
+    entrypoint: ["k6"]
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  pgdata:
