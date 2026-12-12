@@ -21,9 +21,9 @@
 --      when duplicates can only arrive within seconds-to-hours of the original.
 --      We would be paying 90 days of index to protect a 24-hour window.
 --
---   3. ON CONFLICT is incompatible with COPY, and COPY is what makes ingest
---      fast (see docs/BENCHMARKS.md: ~7x over multi-row INSERT). Keeping dedup
---      out of the events write means the events write can stay a pure COPY.
+--   3. ON CONFLICT is incompatible with COPY. Keeping dedup out of the events
+--      write is what lets the events write stay a single pure COPY, which is
+--      the cheapest way Postgres will accept bulk rows.
 --
 -- THE DESIGN
 --   A small, bounded side table holding only keys seen inside the dedup window

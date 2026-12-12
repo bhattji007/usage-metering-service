@@ -1,12 +1,24 @@
 """The ingest writer: adaptive micro-batching onto a single COPY.
 
-THE PROBLEM
-    One HTTP request = one INSERT = one transaction = one fsync is the obvious
-    design and it is roughly 7x slower than it needs to be (measured; see
-    docs/BENCHMARKS.md). The bottleneck is not CPU or the insert itself, it is
-    per-transaction overhead: a round trip, a commit record, and an fsync each.
+WHAT WAS MEASURED (and it is not what I expected -- see docs/BENCHMARKS.md)
+    Cross-request coalescing was A/B tested on this hardware and made
+    essentially NO difference: ~131k events/s with it on vs ~127k with it off
+    at 50 events per request, and ~4.0k vs ~4.3k at 1 event per request.
 
-THE FIX: ADAPTIVE (SELF-CLOCKING) BATCHING
+    The reason is visible in the numbers: requests/second sits at 2.6k-4.3k
+    regardless of how many events each request carries, so the limiter here is
+    per-request HTTP/ASGI cost, not per-transaction database cost. The
+    client-side batch size is what actually moves throughput -- 50 events per
+    request is ~32x the events/s of 1 event per request.
+
+    The mechanism is kept because it is the right shape for the environments
+    where commit cost is NOT free: networked storage (EBS-class fsync ~1ms
+    rather than the near-free fsync of a local SSD in a VM), more API workers
+    per database, or synchronous replication. It costs nothing when it does not
+    help, and the bounded queue it provides is independently necessary for
+    backpressure.
+
+THE MECHANISM: ADAPTIVE (SELF-CLOCKING) BATCHING
     Requests hand their events to an in-memory queue and wait. A single flusher
     task takes everything queued *right now*, commits it in one transaction, and
     then takes whatever accumulated while that commit was running.
