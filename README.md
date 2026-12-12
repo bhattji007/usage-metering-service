@@ -37,7 +37,8 @@ assumptions: **[docs/BENCHMARKS.md](docs/BENCHMARKS.md)**.
 Requires Docker with Compose v2. Nothing else.
 
 ```bash
-git clone <repo> && cd bolna-usage-metering
+git clone https://github.com/bhattji007/usage-metering-service.git
+cd usage-metering-service
 make up
 ```
 
@@ -351,7 +352,7 @@ triggered by WAL pressure, not by time. At 10× ingest that is continuous, and
 full-page writes after each checkpoint become a measurable share of I/O.
 *Fix:* larger `max_wal_size`, and `wal_compression=zstd` is already on.
 
-### What I'd do with more time
+### Next steps
 
 - Replace the synchronous rollup with the delta + compactor design and measure
   the contention crossover point, rather than reasoning about it.

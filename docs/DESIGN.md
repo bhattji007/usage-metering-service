@@ -2,7 +2,7 @@
 
 The README covers what was built. This covers **what was considered and
 rejected**, because for most of these decisions the rejected option is the one
-a reviewer would reach for first.
+most people reach for first.
 
 ---
 
@@ -108,10 +108,10 @@ break at 10× and has a known fix (append-only delta table + compactor).
 
 ### Rejected: TimescaleDB continuous aggregates
 
-This is exactly what Timescale does, and better. Rejected because the brief
-specifies PostgreSQL and an extension that may not be available on a managed
-instance is a deployment constraint, not a design win. The hand-rolled version
-also makes the mechanics inspectable, which matters more here.
+This is exactly what Timescale does, and better. Rejected because this targets
+vanilla PostgreSQL: an extension that may not be available on a managed instance
+is a deployment constraint, not a design win. The hand-rolled version also makes
+the mechanics inspectable, which matters more here.
 
 ### Why hourly, not daily or minute
 
@@ -170,9 +170,9 @@ silently under-bill.
 ### Rejected: a durable queue (Kafka/SQS) in front of Postgres
 
 The correct architecture at high volume, and the honest reason it is not here is
-scope: the brief asks for a service and a database, and adding a broker means
-the submission is partly about operating a broker. The design does not preclude
-it — `IngestWriter` is the seam where a broker consumer would attach.
+scope: this is a service and a database, and adding a broker would make the
+project partly about operating a broker. The design does not preclude it —
+`IngestWriter` is the seam where a broker consumer would attach.
 
 ### Rejected: fixed linger (Kafka's `linger.ms`)
 
@@ -262,8 +262,8 @@ pub/sub invalidation channel respectively.
 | Event deletion / GDPR erasure | Real requirement for this product class; needs a tombstone + rollup-adjustment design, not a `DELETE` |
 | Usage alerts / quota enforcement | Product surface, not infrastructure |
 | GIN index on `properties` | No query needs it today. ~3 GB at 50M rows and it slows every insert. Add when a query demands it, not before |
-| Read replicas | Trivially addable (reads are already on a separate pool and role) but untestable in a single-container submission |
-| gRPC / protobuf ingest | Would address the measured HTTP bottleneck; a different submission |
+| Read replicas | Trivially addable (reads are already on a separate pool and role) but not meaningfully testable in a single-node local setup |
+| gRPC / protobuf ingest | Would address the measured HTTP bottleneck; a different project |
 
 ---
 
