@@ -23,7 +23,10 @@ dev = [
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
-asyncio_default_fixture_loop_scope = "session"
+# Function scope, NOT session. The ingest writer creates asyncio.Futures on the
+# loop its flusher task runs on; if fixtures ran on a session loop while tests
+# ran on a per-test loop, every await on those futures would block forever.
+asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 filterwarnings = ["error::DeprecationWarning"]
 markers = [

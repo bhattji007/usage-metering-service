@@ -1,0 +1,1303 @@
+Timing is on.
+Pager usage is off.
+SET
+Time: 0.617 ms
+SET
+Time: 0.029 ms
+============================================================
+Dataset shape
+============================================================
+ total_events 
+--------------
+     50000040
+(1 row)
+
+Time: 2567.169 ms (00:02.567)
+ tenant_id | events  | pct_of_total 
+-----------+---------+--------------
+         1 | 6300426 |        12.60
+         2 | 1638116 |         3.28
+         3 | 1147540 |         2.30
+         4 |  914341 |         1.83
+         5 |  772659 |         1.55
+         6 |  673469 |         1.35
+         7 |  604206 |         1.21
+         8 |  548694 |         1.10
+         9 |  504280 |         1.01
+        10 |  468463 |         0.94
+(10 rows)
+
+Time: 929.555 ms
+
+============================================================
+Q1  Rollup: 30-day daily summary, grouped by metric (whale tenant)
+    The dashboard default. Cost should scale with BUCKETS, not events.
+============================================================
+                                                                             QUERY PLAN                                                                              
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort (actual time=9.242..9.249 rows=360 loops=1)
+   Sort Key: (date_trunc('day'::text, usage_rollup_hourly.bucket_hour, 'UTC'::text)), usage_rollup_hourly.metric_id
+   Sort Method: quicksort  Memory: 41kB
+   Buffers: shared hit=6 read=243
+   I/O Timings: shared read=6.105
+   ->  HashAggregate (actual time=9.133..9.188 rows=360 loops=1)
+         Group Key: (date_trunc('day'::text, usage_rollup_hourly.bucket_hour, 'UTC'::text)), usage_rollup_hourly.metric_id
+         Batches: 1  Memory Usage: 241kB
+         Buffers: shared read=243
+         I/O Timings: shared read=6.105
+         ->  Append (actual time=0.164..8.528 rows=8532 loops=1)
+               Buffers: shared read=243
+               I/O Timings: shared read=6.105
+               Subplans Removed: 3
+               ->  Index Scan using usage_rollup_hourly_202611_pkey on usage_rollup_hourly_202611 usage_rollup_hourly_1 (actual time=0.164..6.868 rows=5364 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (bucket_hour >= (now() - '30 days'::interval)) AND (bucket_hour < now()))
+                     Buffers: shared read=157
+                     I/O Timings: shared read=5.423
+               ->  Index Scan using usage_rollup_hourly_202612_pkey on usage_rollup_hourly_202612 usage_rollup_hourly_2 (actual time=0.064..1.392 rows=3168 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (bucket_hour >= (now() - '30 days'::interval)) AND (bucket_hour < now()))
+                     Buffers: shared read=86
+                     I/O Timings: shared read=0.682
+ Planning:
+   Buffers: shared hit=296 read=33
+   I/O Timings: shared read=2.581
+ Planning Time: 3.508 ms
+ Execution Time: 9.327 ms
+(27 rows)
+
+Time: 16.278 ms
+
+============================================================
+Q2  SAME ANSWER FROM RAW EVENTS -- the rollup's justification.
+    Compare total runtime and buffers read against Q1.
+============================================================
+                                                                       QUERY PLAN                                                                       
+--------------------------------------------------------------------------------------------------------------------------------------------------------
+ GroupAggregate (actual time=7128.178..7274.601 rows=360 loops=1)
+   Group Key: (date_trunc('day'::text, events.occurred_at, 'UTC'::text)), events.metric_id
+   Buffers: shared hit=1929504 read=161260, temp read=8666 written=8670
+   I/O Timings: shared read=5526.038, temp read=29.103 write=21.504
+   ->  Sort (actual time=7127.469..7204.586 rows=2083046 loops=1)
+         Sort Key: (date_trunc('day'::text, events.occurred_at, 'UTC'::text)), events.metric_id
+         Sort Method: external merge  Disk: 69328kB
+         Buffers: shared hit=1929504 read=161260, temp read=8666 written=8670
+         I/O Timings: shared read=5526.038, temp read=29.103 write=21.504
+         ->  Append (actual time=1.497..6945.991 rows=2083046 loops=1)
+               Buffers: shared hit=1929504 read=161260
+               I/O Timings: shared read=5526.038
+               Subplans Removed: 73
+               ->  Index Scan using events_20261112_tenant_time_idx on events_20261112 events_1 (actual time=1.497..362.264 rows=53573 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '30 days'::interval)) AND (occurred_at < now()))
+                     Buffers: shared hit=48254 read=5578
+                     I/O Timings: shared read=323.903
+               ->  Index Scan using events_20261113_tenant_metric_time_idx on events_20261113 events_2 (actual time=0.046..69.780 rows=70195 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '30 days'::interval)) AND (occurred_at < now()))
+                     Buffers: shared hit=65138 read=5315
+                     I/O Timings: shared read=30.572
+               ->  Index Scan using events_20261114_tenant_metric_time_idx on events_20261114 events_3 (actual time=0.050..66.480 rows=70239 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '30 days'::interval)) AND (occurred_at < now()))
+                     Buffers: shared hit=65184 read=5314
+                     I/O Timings: shared read=29.204
+               ->  Index Scan using events_20261115_tenant_metric_time_idx on events_20261115 events_4 (actual time=0.268..301.696 rows=69871 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '30 days'::interval)) AND (occurred_at < now()))
+                     Buffers: shared hit=64815 read=5313
+                     I/O Timings: shared read=261.863
+               ->  Index Scan using events_20261116_tenant_metric_time_idx on events_20261116 events_5 (actual time=0.347..323.386 rows=69908 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '30 days'::interval)) AND (occurred_at < now()))
+                     Buffers: shared hit=64854 read=5312
+                     I/O Timings: shared read=282.491
+               ->  Index Scan using events_20261117_tenant_metric_time_idx on events_20261117 events_6 (actual time=0.275..276.857 rows=69816 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '30 days'::interval)) AND (occurred_at < now()))
+                     Buffers: shared hit=64761 read=5311
+                     I/O Timings: shared read=229.317
+               ->  Index Scan using events_20261118_tenant_metric_time_idx on events_20261118 events_7 (actual time=0.083..92.806 rows=70125 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '30 days'::interval)) AND (occurred_at < now()))
+                     Buffers: shared hit=65063 read=5314
+                     I/O Timings: shared read=46.814
+               ->  Index Scan using events_20261119_tenant_metric_time_idx on events_20261119 events_8 (actual time=0.082..81.588 rows=70167 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '30 days'::interval)) AND (occurred_at < now()))
+                     Buffers: shared hit=65112 read=5313
+                     I/O Timings: shared read=37.497
+               ->  Index Scan using events_20261120_tenant_metric_time_idx on events_20261120 events_9 (actual time=0.963..340.770 rows=69543 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '30 days'::interval)) AND (occurred_at < now()))
+                     Buffers: shared hit=64493 read=5310
+                     I/O Timings: shared read=295.841
+               ->  Index Scan using events_20261121_tenant_metric_time_idx on events_20261121 events_10 (actual time=0.088..89.002 rows=69795 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '30 days'::interval)) AND (occurred_at < now()))
+                     Buffers: shared hit=64731 read=5315
+                     I/O Timings: shared read=48.694
+               ->  Index Scan using events_20261122_tenant_metric_time_idx on events_20261122 events_11 (actual time=0.072..91.896 rows=70212 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '30 days'::interval)) AND (occurred_at < now()))
+                     Buffers: shared hit=65161 read=5314
+                     I/O Timings: shared read=44.323
+               ->  Index Scan using events_20261123_tenant_metric_time_idx on events_20261123 events_12 (actual time=0.054..94.334 rows=69818 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '30 days'::interval)) AND (occurred_at < now()))
+                     Buffers: shared hit=64758 read=5314
+                     I/O Timings: shared read=48.939
+               ->  Index Scan using events_20261124_tenant_metric_time_idx on events_20261124 events_13 (actual time=0.271..451.310 rows=70066 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '30 days'::interval)) AND (occurred_at < now()))
+                     Buffers: shared hit=65015 read=5312
+                     I/O Timings: shared read=406.432
+               ->  Index Scan using events_20261125_tenant_metric_time_idx on events_20261125 events_14 (actual time=0.070..74.446 rows=69521 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '30 days'::interval)) AND (occurred_at < now()))
+                     Buffers: shared hit=64462 read=5314
+                     I/O Timings: shared read=30.671
+               ->  Index Scan using events_20261126_tenant_metric_time_idx on events_20261126 events_15 (actual time=0.293..380.195 rows=70144 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '30 days'::interval)) AND (occurred_at < now()))
+                     Buffers: shared hit=65087 read=5310
+                     I/O Timings: shared read=331.273
+               ->  Index Scan using events_20261127_tenant_metric_time_idx on events_20261127 events_16 (actual time=0.305..324.654 rows=69690 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '30 days'::interval)) AND (occurred_at < now()))
+                     Buffers: shared hit=64633 read=5313
+                     I/O Timings: shared read=280.776
+               ->  Index Scan using events_20261128_tenant_metric_time_idx on events_20261128 events_17 (actual time=0.068..76.988 rows=70210 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '30 days'::interval)) AND (occurred_at < now()))
+                     Buffers: shared hit=65156 read=5314
+                     I/O Timings: shared read=35.205
+               ->  Index Scan using events_20261129_tenant_metric_time_idx on events_20261129 events_18 (actual time=1.126..318.406 rows=69685 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '30 days'::interval)) AND (occurred_at < now()))
+                     Buffers: shared hit=64634 read=5312
+                     I/O Timings: shared read=279.324
+               ->  Index Scan using events_20261130_tenant_metric_time_idx on events_20261130 events_19 (actual time=0.300..344.704 rows=69737 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '30 days'::interval)) AND (occurred_at < now()))
+                     Buffers: shared hit=64692 read=5310
+                     I/O Timings: shared read=304.659
+               ->  Index Scan using events_20261201_tenant_metric_time_idx on events_20261201 events_20 (actual time=0.064..82.834 rows=69812 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '30 days'::interval)) AND (occurred_at < now()))
+                     Buffers: shared hit=64752 read=5315
+                     I/O Timings: shared read=42.124
+               ->  Index Scan using events_20261202_tenant_metric_time_idx on events_20261202 events_21 (actual time=0.351..522.091 rows=70192 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '30 days'::interval)) AND (occurred_at < now()))
+                     Buffers: shared hit=65134 read=5312
+                     I/O Timings: shared read=457.869
+               ->  Index Scan using events_20261203_tenant_metric_time_idx on events_20261203 events_22 (actual time=0.064..56.119 rows=70243 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '30 days'::interval)) AND (occurred_at < now()))
+                     Buffers: shared hit=65195 read=5307
+                     I/O Timings: shared read=19.491
+               ->  Index Scan using events_20261204_tenant_metric_time_idx on events_20261204 events_23 (actual time=0.112..58.790 rows=69894 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '30 days'::interval)) AND (occurred_at < now()))
+                     Buffers: shared hit=64840 read=5308
+                     I/O Timings: shared read=19.975
+               ->  Index Scan using events_20261205_tenant_metric_time_idx on events_20261205 events_24 (actual time=0.311..572.335 rows=69867 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '30 days'::interval)) AND (occurred_at < now()))
+                     Buffers: shared hit=64815 read=5310
+                     I/O Timings: shared read=490.046
+               ->  Index Scan using events_20261206_tenant_metric_time_idx on events_20261206 events_25 (actual time=0.106..101.466 rows=70442 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '30 days'::interval)) AND (occurred_at < now()))
+                     Buffers: shared hit=65113 read=5587
+                     I/O Timings: shared read=48.386
+               ->  Index Scan using events_20261207_tenant_metric_time_idx on events_20261207 events_26 (actual time=0.293..301.218 rows=69967 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '30 days'::interval)) AND (occurred_at < now()))
+                     Buffers: shared hit=64642 read=5582
+                     I/O Timings: shared read=249.202
+               ->  Index Scan using events_20261208_tenant_metric_time_idx on events_20261208 events_27 (actual time=0.082..225.491 rows=69836 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '30 days'::interval)) AND (occurred_at < now()))
+                     Buffers: shared hit=64512 read=5579
+                     I/O Timings: shared read=187.343
+               ->  Index Scan using events_20261209_tenant_metric_time_idx on events_20261209 events_28 (actual time=0.323..87.258 rows=70223 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '30 days'::interval)) AND (occurred_at < now()))
+                     Buffers: shared hit=64893 read=5588
+                     I/O Timings: shared read=49.067
+               ->  Index Scan using events_20261210_tenant_metric_time_idx on events_20261210 events_29 (actual time=0.349..307.265 rows=70146 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '30 days'::interval)) AND (occurred_at < now()))
+                     Buffers: shared hit=64823 read=5582
+                     I/O Timings: shared read=265.453
+               ->  Index Scan using events_20261211_tenant_metric_time_idx on events_20261211 events_30 (actual time=1.482..401.363 rows=70109 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '30 days'::interval)) AND (occurred_at < now()))
+                     Buffers: shared hit=64782 read=5582
+                     I/O Timings: shared read=349.281
+               ->  Seq Scan on events_20261212 events_31 (actual time=0.077..0.083 rows=0 loops=1)
+                     Filter: ((tenant_id = 1) AND (occurred_at < now()) AND (occurred_at >= (now() - '30 days'::interval)))
+ Planning:
+   Buffers: shared hit=815 read=117
+   I/O Timings: shared read=1.958
+ Planning Time: 5.537 ms
+ Execution Time: 7277.879 ms
+(140 rows)
+
+Time: 7286.682 ms (00:07.287)
+
+============================================================
+Q3  Rollup: full 90-day quarter, monthly buckets (billing run)
+============================================================
+                                                                              QUERY PLAN                                                                              
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort (actual time=85.841..85.843 rows=48 loops=1)
+   Sort Key: (date_trunc('month'::text, usage_rollup_hourly.bucket_hour, 'UTC'::text)), usage_rollup_hourly.metric_id
+   Sort Method: quicksort  Memory: 27kB
+   Buffers: shared hit=248 read=494
+   I/O Timings: shared read=69.596
+   ->  HashAggregate (actual time=85.814..85.831 rows=48 loops=1)
+         Group Key: (date_trunc('month'::text, usage_rollup_hourly.bucket_hour, 'UTC'::text)), usage_rollup_hourly.metric_id
+         Batches: 1  Memory Usage: 129kB
+         Buffers: shared hit=248 read=494
+         I/O Timings: shared read=69.596
+         ->  Append (actual time=1.979..83.996 rows=25812 loops=1)
+               Buffers: shared hit=248 read=494
+               I/O Timings: shared read=69.596
+               Subplans Removed: 1
+               ->  Index Scan using usage_rollup_hourly_202609_pkey on usage_rollup_hourly_202609 usage_rollup_hourly_1 (actual time=1.979..19.405 rows=5076 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (bucket_hour >= (now() - '90 days'::interval)) AND (bucket_hour < now()))
+                     Buffers: shared read=147
+                     I/O Timings: shared read=18.044
+               ->  Index Scan using usage_rollup_hourly_202610_pkey on usage_rollup_hourly_202610 usage_rollup_hourly_2 (actual time=2.206..41.841 rows=8928 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (bucket_hour >= (now() - '90 days'::interval)) AND (bucket_hour < now()))
+                     Buffers: shared hit=5 read=256
+                     I/O Timings: shared read=39.729
+               ->  Bitmap Heap Scan on usage_rollup_hourly_202611 usage_rollup_hourly_3 (actual time=11.355..21.159 rows=8640 loops=1)
+                     Recheck Cond: ((tenant_id = 1) AND (bucket_hour >= (now() - '90 days'::interval)) AND (bucket_hour < now()))
+                     Heap Blocks: exact=167
+                     Buffers: shared hit=157 read=91
+                     I/O Timings: shared read=11.823
+                     ->  Bitmap Index Scan on usage_rollup_hourly_202611_pkey (actual time=10.492..10.492 rows=8640 loops=1)
+                           Index Cond: ((tenant_id = 1) AND (bucket_hour >= (now() - '90 days'::interval)) AND (bucket_hour < now()))
+                           Buffers: shared hit=52 read=29
+                           I/O Timings: shared read=10.126
+               ->  Index Scan using usage_rollup_hourly_202612_pkey on usage_rollup_hourly_202612 usage_rollup_hourly_4 (actual time=0.018..0.805 rows=3168 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (bucket_hour >= (now() - '90 days'::interval)) AND (bucket_hour < now()))
+                     Buffers: shared hit=86
+ Planning:
+   Buffers: shared hit=1
+ Planning Time: 0.466 ms
+ Execution Time: 85.915 ms
+(38 rows)
+
+Time: 86.858 ms
+
+============================================================
+Q4  Keyset page 1: raw events, newest first
+    Expect: Index Scan on events_tenant_time_idx, no Sort node,
+    and pruning to only the partitions inside the range.
+============================================================
+                                                              QUERY PLAN                                                              
+--------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=6.260..6.350 rows=100 loops=1)
+   Buffers: shared hit=108 read=21
+   I/O Timings: shared read=6.158
+   ->  Merge Append (actual time=6.259..6.347 rows=100 loops=1)
+         Sort Key: events.occurred_at DESC, events.event_id DESC
+         Buffers: shared hit=108 read=21
+         I/O Timings: shared read=6.158
+         Subplans Removed: 96
+         ->  Index Scan using events_20261205_tenant_time_idx on events_20261205 events_1 (actual time=0.975..0.975 rows=1 loops=1)
+               Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '7 days'::interval)) AND (occurred_at < now()))
+               Buffers: shared hit=1 read=3
+               I/O Timings: shared read=0.957
+         ->  Index Scan using events_20261206_tenant_time_idx on events_20261206 events_2 (actual time=0.893..0.893 rows=1 loops=1)
+               Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '7 days'::interval)) AND (occurred_at < now()))
+               Buffers: shared hit=1 read=3
+               I/O Timings: shared read=0.879
+         ->  Index Scan using events_20261207_tenant_time_idx on events_20261207 events_3 (actual time=0.927..0.927 rows=1 loops=1)
+               Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '7 days'::interval)) AND (occurred_at < now()))
+               Buffers: shared hit=1 read=3
+               I/O Timings: shared read=0.912
+         ->  Index Scan using events_20261208_tenant_time_idx on events_20261208 events_4 (actual time=0.876..0.876 rows=1 loops=1)
+               Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '7 days'::interval)) AND (occurred_at < now()))
+               Buffers: shared hit=1 read=3
+               I/O Timings: shared read=0.861
+         ->  Index Scan using events_20261209_tenant_time_idx on events_20261209 events_5 (actual time=0.810..0.810 rows=1 loops=1)
+               Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '7 days'::interval)) AND (occurred_at < now()))
+               Buffers: shared hit=1 read=3
+               I/O Timings: shared read=0.801
+         ->  Index Scan using events_20261210_tenant_time_idx on events_20261210 events_6 (actual time=0.946..0.947 rows=1 loops=1)
+               Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '7 days'::interval)) AND (occurred_at < now()))
+               Buffers: shared hit=1 read=3
+               I/O Timings: shared read=0.933
+         ->  Index Scan using events_20261211_tenant_time_idx on events_20261211 events_7 (actual time=0.827..0.911 rows=100 loops=1)
+               Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '7 days'::interval)) AND (occurred_at < now()))
+               Buffers: shared hit=100 read=3
+               I/O Timings: shared read=0.815
+         ->  Index Scan using events_20261212_tenant_time_idx on events_20261212 events_8 (actual time=0.004..0.004 rows=0 loops=1)
+               Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '7 days'::interval)) AND (occurred_at < now()))
+               Buffers: shared hit=2
+ Planning:
+   Buffers: shared hit=918 read=10
+   I/O Timings: shared read=0.546
+ Planning Time: 4.629 ms
+ Execution Time: 6.397 ms
+(44 rows)
+
+Time: 11.337 ms
+
+============================================================
+Q5  Keyset page DEEP (simulating page ~5000) -- same cost as page 1.
+    This is the claim OFFSET pagination cannot make.
+============================================================
+                                                                                                         QUERY PLAN                                                                                                          
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=0.623..0.715 rows=100 loops=1)
+   Buffers: shared hit=121 read=6
+   I/O Timings: shared read=0.565
+   ->  Merge Append (actual time=0.622..0.712 rows=100 loops=1)
+         Sort Key: events.occurred_at DESC, events.event_id DESC
+         Buffers: shared hit=121 read=6
+         I/O Timings: shared read=0.565
+         Subplans Removed: 96
+         ->  Index Scan using events_20261205_tenant_time_idx on events_20261205 events_1 (actual time=0.009..0.009 rows=1 loops=1)
+               Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '7 days'::interval)) AND (occurred_at < now()) AND (ROW(occurred_at, event_id) < ROW((now() - '3 days'::interval), '9223372036854775807'::bigint)))
+               Buffers: shared hit=4
+         ->  Index Scan using events_20261206_tenant_time_idx on events_20261206 events_2 (actual time=0.008..0.008 rows=1 loops=1)
+               Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '7 days'::interval)) AND (occurred_at < now()) AND (ROW(occurred_at, event_id) < ROW((now() - '3 days'::interval), '9223372036854775807'::bigint)))
+               Buffers: shared hit=4
+         ->  Index Scan using events_20261207_tenant_time_idx on events_20261207 events_3 (actual time=0.007..0.007 rows=1 loops=1)
+               Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '7 days'::interval)) AND (occurred_at < now()) AND (ROW(occurred_at, event_id) < ROW((now() - '3 days'::interval), '9223372036854775807'::bigint)))
+               Buffers: shared hit=4
+         ->  Index Scan using events_20261208_tenant_time_idx on events_20261208 events_4 (actual time=0.008..0.008 rows=1 loops=1)
+               Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '7 days'::interval)) AND (occurred_at < now()) AND (ROW(occurred_at, event_id) < ROW((now() - '3 days'::interval), '9223372036854775807'::bigint)))
+               Buffers: shared hit=4
+         ->  Index Scan using events_20261209_tenant_time_idx on events_20261209 events_5 (actual time=0.209..0.295 rows=100 loops=1)
+               Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '7 days'::interval)) AND (occurred_at < now()) AND (ROW(occurred_at, event_id) < ROW((now() - '3 days'::interval), '9223372036854775807'::bigint)))
+               Buffers: shared hit=101 read=2
+               I/O Timings: shared read=0.201
+         ->  Index Scan using events_20261210_tenant_time_idx on events_20261210 events_6 (actual time=0.163..0.163 rows=0 loops=1)
+               Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '7 days'::interval)) AND (occurred_at < now()) AND (ROW(occurred_at, event_id) < ROW((now() - '3 days'::interval), '9223372036854775807'::bigint)))
+               Buffers: shared hit=1 read=2
+               I/O Timings: shared read=0.157
+         ->  Index Scan using events_20261211_tenant_time_idx on events_20261211 events_7 (actual time=0.214..0.214 rows=0 loops=1)
+               Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '7 days'::interval)) AND (occurred_at < now()) AND (ROW(occurred_at, event_id) < ROW((now() - '3 days'::interval), '9223372036854775807'::bigint)))
+               Buffers: shared hit=1 read=2
+               I/O Timings: shared read=0.207
+         ->  Index Scan using events_20261212_tenant_time_idx on events_20261212 events_8 (actual time=0.003..0.004 rows=0 loops=1)
+               Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '7 days'::interval)) AND (occurred_at < now()) AND (ROW(occurred_at, event_id) < ROW((now() - '3 days'::interval), '9223372036854775807'::bigint)))
+               Buffers: shared hit=2
+ Planning:
+   Buffers: shared hit=35
+ Planning Time: 2.060 ms
+ Execution Time: 0.770 ms
+(39 rows)
+
+Time: 3.176 ms
+
+============================================================
+Q6  OFFSET pagination at the same depth -- the anti-pattern, measured.
+============================================================
+                                                               QUERY PLAN                                                                
+-----------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=360.367..360.369 rows=0 loops=1)
+   Buffers: shared hit=474113 read=2330
+   I/O Timings: shared read=140.679
+   ->  Merge Append (actual time=0.046..352.797 rows=474178 loops=1)
+         Sort Key: events.occurred_at DESC, events.event_id DESC
+         Buffers: shared hit=474113 read=2330
+         I/O Timings: shared read=140.679
+         Subplans Removed: 96
+         ->  Index Scan using events_20261205_tenant_time_idx on events_20261205 events_1 (actual time=0.007..52.150 rows=53455 loops=1)
+               Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '7 days'::interval)) AND (occurred_at < now()))
+               Buffers: shared hit=53442 read=263
+               I/O Timings: shared read=22.698
+         ->  Index Scan using events_20261206_tenant_time_idx on events_20261206 events_2 (actual time=0.006..70.102 rows=70442 loops=1)
+               Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '7 days'::interval)) AND (occurred_at < now()))
+               Buffers: shared hit=70436 read=347
+               I/O Timings: shared read=35.193
+         ->  Index Scan using events_20261207_tenant_time_idx on events_20261207 events_3 (actual time=0.006..52.891 rows=69967 loops=1)
+               Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '7 days'::interval)) AND (occurred_at < now()))
+               Buffers: shared hit=69964 read=344
+               I/O Timings: shared read=21.407
+         ->  Index Scan using events_20261208_tenant_time_idx on events_20261208 events_4 (actual time=0.006..37.347 rows=69836 loops=1)
+               Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '7 days'::interval)) AND (occurred_at < now()))
+               Buffers: shared hit=69820 read=344
+               I/O Timings: shared read=12.623
+         ->  Index Scan using events_20261209_tenant_time_idx on events_20261209 events_5 (actual time=0.006..38.656 rows=70223 loops=1)
+               Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '7 days'::interval)) AND (occurred_at < now()))
+               Buffers: shared hit=70218 read=344
+               I/O Timings: shared read=14.206
+         ->  Index Scan using events_20261210_tenant_time_idx on events_20261210 events_6 (actual time=0.006..37.910 rows=70146 loops=1)
+               Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '7 days'::interval)) AND (occurred_at < now()))
+               Buffers: shared hit=70133 read=344
+               I/O Timings: shared read=12.840
+         ->  Index Scan using events_20261211_tenant_time_idx on events_20261211 events_7 (actual time=0.007..47.775 rows=70109 loops=1)
+               Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '7 days'::interval)) AND (occurred_at < now()))
+               Buffers: shared hit=70098 read=344
+               I/O Timings: shared read=21.713
+         ->  Index Scan using events_20261212_tenant_time_idx on events_20261212 events_8 (actual time=0.002..0.002 rows=0 loops=1)
+               Index Cond: ((tenant_id = 1) AND (occurred_at >= (now() - '7 days'::interval)) AND (occurred_at < now()))
+               Buffers: shared hit=2
+ Planning:
+   Buffers: shared hit=26
+ Planning Time: 1.553 ms
+ Execution Time: 360.436 ms
+(43 rows)
+
+Time: 362.443 ms
+
+============================================================
+Q7  Metric-filtered raw lookup -- justifies the SECOND index.
+============================================================
+                                                                 QUERY PLAN                                                                  
+---------------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=0.096..0.192 rows=100 loops=1)
+   Buffers: shared hit=132
+   ->  Merge Append (actual time=0.096..0.188 rows=100 loops=1)
+         Sort Key: events.occurred_at DESC
+         Buffers: shared hit=132
+         Subplans Removed: 96
+         ->  Index Scan using events_20261205_tenant_metric_time_idx on events_20261205 events_1 (actual time=0.023..0.023 rows=1 loops=1)
+               Index Cond: ((tenant_id = 1) AND (metric_id = 4) AND (occurred_at >= (now() - '7 days'::interval)) AND (occurred_at < now()))
+               Buffers: shared hit=7
+         ->  Index Scan using events_20261206_tenant_metric_time_idx on events_20261206 events_2 (actual time=0.010..0.010 rows=1 loops=1)
+               Index Cond: ((tenant_id = 1) AND (metric_id = 4) AND (occurred_at >= (now() - '7 days'::interval)) AND (occurred_at < now()))
+               Buffers: shared hit=4
+         ->  Index Scan using events_20261207_tenant_metric_time_idx on events_20261207 events_3 (actual time=0.009..0.009 rows=1 loops=1)
+               Index Cond: ((tenant_id = 1) AND (metric_id = 4) AND (occurred_at >= (now() - '7 days'::interval)) AND (occurred_at < now()))
+               Buffers: shared hit=4
+         ->  Index Scan using events_20261208_tenant_metric_time_idx on events_20261208 events_4 (actual time=0.008..0.008 rows=1 loops=1)
+               Index Cond: ((tenant_id = 1) AND (metric_id = 4) AND (occurred_at >= (now() - '7 days'::interval)) AND (occurred_at < now()))
+               Buffers: shared hit=4
+         ->  Index Scan using events_20261209_tenant_metric_time_idx on events_20261209 events_5 (actual time=0.008..0.008 rows=1 loops=1)
+               Index Cond: ((tenant_id = 1) AND (metric_id = 4) AND (occurred_at >= (now() - '7 days'::interval)) AND (occurred_at < now()))
+               Buffers: shared hit=4
+         ->  Index Scan using events_20261210_tenant_metric_time_idx on events_20261210 events_6 (actual time=0.012..0.012 rows=1 loops=1)
+               Index Cond: ((tenant_id = 1) AND (metric_id = 4) AND (occurred_at >= (now() - '7 days'::interval)) AND (occurred_at < now()))
+               Buffers: shared hit=4
+         ->  Index Scan using events_20261211_tenant_metric_time_idx on events_20261211 events_7 (actual time=0.017..0.106 rows=100 loops=1)
+               Index Cond: ((tenant_id = 1) AND (metric_id = 4) AND (occurred_at >= (now() - '7 days'::interval)) AND (occurred_at < now()))
+               Buffers: shared hit=103
+         ->  Index Scan using events_20261212_tenant_metric_time_idx on events_20261212 events_8 (actual time=0.008..0.008 rows=0 loops=1)
+               Index Cond: ((tenant_id = 1) AND (metric_id = 4) AND (occurred_at >= (now() - '7 days'::interval)) AND (occurred_at < now()))
+               Buffers: shared hit=2
+ Planning:
+   Buffers: shared hit=31
+ Planning Time: 2.064 ms
+ Execution Time: 0.241 ms
+(34 rows)
+
+Time: 2.816 ms
+
+============================================================
+Q8  Partition pruning proof: a 1-day window must touch 1-2 partitions
+    out of ~100, not all of them.
+============================================================
+                                                                                               QUERY PLAN                                                                                               
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Finalize Aggregate (actual time=123.726..123.766 rows=1 loops=1)
+   Buffers: shared hit=294 read=246
+   I/O Timings: shared read=116.473
+   ->  Append (actual time=0.023..123.750 rows=104 loops=1)
+         Buffers: shared hit=294 read=246
+         I/O Timings: shared read=116.473
+         ->  Partial Aggregate (actual time=0.022..0.023 rows=1 loops=1)
+               ->  Seq Scan on events_20260908 events (actual time=0.021..0.021 rows=0 loops=1)
+                     Filter: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+         ->  Partial Aggregate (actual time=0.007..0.008 rows=1 loops=1)
+               ->  Seq Scan on events_20260909 events_1 (actual time=0.007..0.007 rows=0 loops=1)
+                     Filter: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+         ->  Partial Aggregate (actual time=0.006..0.007 rows=1 loops=1)
+               ->  Seq Scan on events_20260910 events_2 (actual time=0.006..0.006 rows=0 loops=1)
+                     Filter: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+         ->  Partial Aggregate (actual time=0.006..0.006 rows=1 loops=1)
+               ->  Seq Scan on events_20260911 events_3 (actual time=0.005..0.005 rows=0 loops=1)
+                     Filter: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+         ->  Partial Aggregate (actual time=0.005..0.006 rows=1 loops=1)
+               ->  Seq Scan on events_20260912 events_4 (actual time=0.005..0.005 rows=0 loops=1)
+                     Filter: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+         ->  Partial Aggregate (actual time=1.568..1.568 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.543
+               ->  Index Only Scan using events_20260913_tenant_time_idx on events_20260913 events_5 (actual time=1.567..1.567 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.543
+         ->  Partial Aggregate (actual time=1.474..1.474 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.446
+               ->  Index Only Scan using events_20260914_tenant_time_idx on events_20260914 events_6 (actual time=1.474..1.474 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.446
+         ->  Partial Aggregate (actual time=0.878..0.878 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=0.860
+               ->  Index Only Scan using events_20260915_tenant_time_idx on events_20260915 events_7 (actual time=0.877..0.877 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=0.860
+         ->  Partial Aggregate (actual time=0.896..0.897 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=0.868
+               ->  Index Only Scan using events_20260916_tenant_time_idx on events_20260916 events_8 (actual time=0.896..0.896 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=0.868
+         ->  Partial Aggregate (actual time=1.065..1.065 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.037
+               ->  Index Only Scan using events_20260917_tenant_time_idx on events_20260917 events_9 (actual time=1.064..1.064 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.037
+         ->  Partial Aggregate (actual time=0.974..0.974 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=0.953
+               ->  Index Only Scan using events_20260918_tenant_time_idx on events_20260918 events_10 (actual time=0.972..0.972 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=0.953
+         ->  Partial Aggregate (actual time=1.031..1.032 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=0.986
+               ->  Index Only Scan using events_20260919_tenant_time_idx on events_20260919 events_11 (actual time=1.030..1.030 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=0.986
+         ->  Partial Aggregate (actual time=2.772..2.772 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=2.746
+               ->  Index Only Scan using events_20260920_tenant_time_idx on events_20260920 events_12 (actual time=2.772..2.772 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=2.746
+         ->  Partial Aggregate (actual time=2.798..2.798 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=2.758
+               ->  Index Only Scan using events_20260921_tenant_time_idx on events_20260921 events_13 (actual time=2.797..2.797 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=2.758
+         ->  Partial Aggregate (actual time=1.463..1.463 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.427
+               ->  Index Only Scan using events_20260922_tenant_time_idx on events_20260922 events_14 (actual time=1.462..1.462 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.427
+         ->  Partial Aggregate (actual time=1.149..1.149 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.120
+               ->  Index Only Scan using events_20260923_tenant_time_idx on events_20260923 events_15 (actual time=1.148..1.148 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.120
+         ->  Partial Aggregate (actual time=0.813..0.813 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=0.793
+               ->  Index Only Scan using events_20260924_tenant_time_idx on events_20260924 events_16 (actual time=0.812..0.812 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=0.793
+         ->  Partial Aggregate (actual time=1.083..1.083 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.056
+               ->  Index Only Scan using events_20260925_tenant_time_idx on events_20260925 events_17 (actual time=1.082..1.083 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.056
+         ->  Partial Aggregate (actual time=0.854..0.854 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=0.831
+               ->  Index Only Scan using events_20260926_tenant_time_idx on events_20260926 events_18 (actual time=0.853..0.853 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=0.831
+         ->  Partial Aggregate (actual time=1.016..1.017 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=0.994
+               ->  Index Only Scan using events_20260927_tenant_time_idx on events_20260927 events_19 (actual time=1.016..1.016 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=0.994
+         ->  Partial Aggregate (actual time=0.807..0.807 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=0.775
+               ->  Index Only Scan using events_20260928_tenant_time_idx on events_20260928 events_20 (actual time=0.805..0.806 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=0.775
+         ->  Partial Aggregate (actual time=0.805..0.805 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=0.766
+               ->  Index Only Scan using events_20260929_tenant_time_idx on events_20260929 events_21 (actual time=0.803..0.803 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=0.766
+         ->  Partial Aggregate (actual time=0.752..0.753 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=0.708
+               ->  Index Only Scan using events_20260930_tenant_time_idx on events_20260930 events_22 (actual time=0.751..0.751 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=0.708
+         ->  Partial Aggregate (actual time=0.782..0.782 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=0.743
+               ->  Index Only Scan using events_20261001_tenant_time_idx on events_20261001 events_23 (actual time=0.781..0.781 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=0.743
+         ->  Partial Aggregate (actual time=1.358..1.358 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.329
+               ->  Index Only Scan using events_20261002_tenant_time_idx on events_20261002 events_24 (actual time=1.357..1.357 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.329
+         ->  Partial Aggregate (actual time=1.491..1.492 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.456
+               ->  Index Only Scan using events_20261003_tenant_time_idx on events_20261003 events_25 (actual time=1.491..1.491 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.456
+         ->  Partial Aggregate (actual time=1.915..1.915 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.884
+               ->  Index Only Scan using events_20261004_tenant_time_idx on events_20261004 events_26 (actual time=1.914..1.914 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.884
+         ->  Partial Aggregate (actual time=0.809..0.809 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=0.781
+               ->  Index Only Scan using events_20261005_tenant_time_idx on events_20261005 events_27 (actual time=0.809..0.809 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=0.781
+         ->  Partial Aggregate (actual time=0.688..0.688 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=0.659
+               ->  Index Only Scan using events_20261006_tenant_time_idx on events_20261006 events_28 (actual time=0.687..0.687 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=0.659
+         ->  Partial Aggregate (actual time=2.563..2.564 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=2.540
+               ->  Index Only Scan using events_20261007_tenant_time_idx on events_20261007 events_29 (actual time=2.563..2.563 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=2.540
+         ->  Partial Aggregate (actual time=1.252..1.252 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.223
+               ->  Index Only Scan using events_20261008_tenant_time_idx on events_20261008 events_30 (actual time=1.251..1.251 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.223
+         ->  Partial Aggregate (actual time=0.994..0.994 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=0.950
+               ->  Index Only Scan using events_20261009_tenant_time_idx on events_20261009 events_31 (actual time=0.993..0.993 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=0.950
+         ->  Partial Aggregate (actual time=1.776..1.777 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.749
+               ->  Index Only Scan using events_20261010_tenant_time_idx on events_20261010 events_32 (actual time=1.776..1.776 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.749
+         ->  Partial Aggregate (actual time=1.394..1.394 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.352
+               ->  Index Only Scan using events_20261011_tenant_time_idx on events_20261011 events_33 (actual time=1.393..1.393 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.352
+         ->  Partial Aggregate (actual time=1.784..1.785 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.758
+               ->  Index Only Scan using events_20261012_tenant_time_idx on events_20261012 events_34 (actual time=1.782..1.782 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.758
+         ->  Partial Aggregate (actual time=0.865..0.865 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=0.820
+               ->  Index Only Scan using events_20261013_tenant_time_idx on events_20261013 events_35 (actual time=0.863..0.863 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=0.820
+         ->  Partial Aggregate (actual time=1.191..1.192 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.161
+               ->  Index Only Scan using events_20261014_tenant_time_idx on events_20261014 events_36 (actual time=1.191..1.191 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.161
+         ->  Partial Aggregate (actual time=1.447..1.447 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.416
+               ->  Index Only Scan using events_20261015_tenant_time_idx on events_20261015 events_37 (actual time=1.446..1.447 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.416
+         ->  Partial Aggregate (actual time=1.180..1.181 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.154
+               ->  Index Only Scan using events_20261016_tenant_time_idx on events_20261016 events_38 (actual time=1.180..1.180 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.154
+         ->  Partial Aggregate (actual time=1.133..1.134 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.109
+               ->  Index Only Scan using events_20261017_tenant_time_idx on events_20261017 events_39 (actual time=1.133..1.133 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.109
+         ->  Partial Aggregate (actual time=10.265..10.265 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=10.242
+               ->  Index Only Scan using events_20261018_tenant_time_idx on events_20261018 events_40 (actual time=10.263..10.263 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=10.242
+         ->  Partial Aggregate (actual time=0.842..0.842 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=0.812
+               ->  Index Only Scan using events_20261019_tenant_time_idx on events_20261019 events_41 (actual time=0.841..0.841 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=0.812
+         ->  Partial Aggregate (actual time=1.205..1.205 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.189
+               ->  Index Only Scan using events_20261020_tenant_time_idx on events_20261020 events_42 (actual time=1.204..1.204 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.189
+         ->  Partial Aggregate (actual time=1.784..1.784 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.757
+               ->  Index Only Scan using events_20261021_tenant_time_idx on events_20261021 events_43 (actual time=1.783..1.783 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.757
+         ->  Partial Aggregate (actual time=1.883..1.883 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.861
+               ->  Index Only Scan using events_20261022_tenant_time_idx on events_20261022 events_44 (actual time=1.883..1.883 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.861
+         ->  Partial Aggregate (actual time=1.046..1.047 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.030
+               ->  Index Only Scan using events_20261023_tenant_time_idx on events_20261023 events_45 (actual time=1.045..1.046 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.030
+         ->  Partial Aggregate (actual time=0.918..0.918 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=0.902
+               ->  Index Only Scan using events_20261024_tenant_time_idx on events_20261024 events_46 (actual time=0.917..0.917 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=0.902
+         ->  Partial Aggregate (actual time=1.453..1.453 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.438
+               ->  Index Only Scan using events_20261025_tenant_time_idx on events_20261025 events_47 (actual time=1.452..1.452 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.438
+         ->  Partial Aggregate (actual time=0.875..0.876 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=0.860
+               ->  Index Only Scan using events_20261026_tenant_time_idx on events_20261026 events_48 (actual time=0.875..0.875 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=0.860
+         ->  Partial Aggregate (actual time=0.993..0.993 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=0.979
+               ->  Index Only Scan using events_20261027_tenant_time_idx on events_20261027 events_49 (actual time=0.992..0.992 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=0.979
+         ->  Partial Aggregate (actual time=1.538..1.538 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.526
+               ->  Index Only Scan using events_20261028_tenant_time_idx on events_20261028 events_50 (actual time=1.537..1.537 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.526
+         ->  Partial Aggregate (actual time=0.950..0.950 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=0.922
+               ->  Index Only Scan using events_20261029_tenant_time_idx on events_20261029 events_51 (actual time=0.950..0.950 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=0.922
+         ->  Partial Aggregate (actual time=0.949..0.949 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=0.932
+               ->  Index Only Scan using events_20261030_tenant_time_idx on events_20261030 events_52 (actual time=0.949..0.949 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=0.932
+         ->  Partial Aggregate (actual time=0.916..0.917 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=0.896
+               ->  Index Only Scan using events_20261031_tenant_time_idx on events_20261031 events_53 (actual time=0.916..0.916 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=0.896
+         ->  Partial Aggregate (actual time=0.982..0.983 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=0.966
+               ->  Index Only Scan using events_20261101_tenant_time_idx on events_20261101 events_54 (actual time=0.981..0.982 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=0.966
+         ->  Partial Aggregate (actual time=1.036..1.036 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.004
+               ->  Index Only Scan using events_20261102_tenant_time_idx on events_20261102 events_55 (actual time=1.035..1.035 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.004
+         ->  Partial Aggregate (actual time=1.525..1.525 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.499
+               ->  Index Only Scan using events_20261103_tenant_time_idx on events_20261103 events_56 (actual time=1.524..1.524 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.499
+         ->  Partial Aggregate (actual time=1.388..1.388 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.367
+               ->  Index Only Scan using events_20261104_tenant_time_idx on events_20261104 events_57 (actual time=1.387..1.387 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.367
+         ->  Partial Aggregate (actual time=1.600..1.600 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.567
+               ->  Index Only Scan using events_20261105_tenant_time_idx on events_20261105 events_58 (actual time=1.600..1.600 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.567
+         ->  Partial Aggregate (actual time=1.345..1.346 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.315
+               ->  Index Only Scan using events_20261106_tenant_time_idx on events_20261106 events_59 (actual time=1.344..1.345 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.315
+         ->  Partial Aggregate (actual time=1.024..1.024 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.000
+               ->  Index Only Scan using events_20261107_tenant_time_idx on events_20261107 events_60 (actual time=1.023..1.023 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.000
+         ->  Partial Aggregate (actual time=1.311..1.311 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.288
+               ->  Index Only Scan using events_20261108_tenant_time_idx on events_20261108 events_61 (actual time=1.311..1.311 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.288
+         ->  Partial Aggregate (actual time=1.278..1.278 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.256
+               ->  Index Only Scan using events_20261109_tenant_time_idx on events_20261109 events_62 (actual time=1.278..1.278 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.256
+         ->  Partial Aggregate (actual time=1.465..1.465 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.439
+               ->  Index Only Scan using events_20261110_tenant_time_idx on events_20261110 events_63 (actual time=1.464..1.464 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.439
+         ->  Partial Aggregate (actual time=0.927..0.928 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=0.910
+               ->  Index Only Scan using events_20261111_tenant_time_idx on events_20261111 events_64 (actual time=0.927..0.927 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=0.910
+         ->  Partial Aggregate (actual time=0.029..0.029 rows=1 loops=1)
+               Buffers: shared hit=3
+               ->  Index Only Scan using events_20261112_tenant_time_idx on events_20261112 events_65 (actual time=0.029..0.029 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared hit=3
+         ->  Partial Aggregate (actual time=1.517..1.517 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.497
+               ->  Index Only Scan using events_20261113_tenant_time_idx on events_20261113 events_66 (actual time=1.516..1.516 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.497
+         ->  Partial Aggregate (actual time=1.162..1.163 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.132
+               ->  Index Only Scan using events_20261114_tenant_time_idx on events_20261114 events_67 (actual time=1.162..1.162 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.132
+         ->  Partial Aggregate (actual time=1.540..1.540 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.518
+               ->  Index Only Scan using events_20261115_tenant_time_idx on events_20261115 events_68 (actual time=1.539..1.539 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.518
+         ->  Partial Aggregate (actual time=1.812..1.812 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.780
+               ->  Index Only Scan using events_20261116_tenant_time_idx on events_20261116 events_69 (actual time=1.811..1.811 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.780
+         ->  Partial Aggregate (actual time=1.640..1.640 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.611
+               ->  Index Only Scan using events_20261117_tenant_time_idx on events_20261117 events_70 (actual time=1.638..1.638 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.611
+         ->  Partial Aggregate (actual time=1.182..1.183 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.159
+               ->  Index Only Scan using events_20261118_tenant_time_idx on events_20261118 events_71 (actual time=1.181..1.181 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.159
+         ->  Partial Aggregate (actual time=2.433..2.433 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=2.407
+               ->  Index Only Scan using events_20261119_tenant_time_idx on events_20261119 events_72 (actual time=2.432..2.432 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=2.407
+         ->  Partial Aggregate (actual time=5.452..5.452 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=5.420
+               ->  Index Only Scan using events_20261120_tenant_time_idx on events_20261120 events_73 (actual time=5.451..5.451 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=5.420
+         ->  Partial Aggregate (actual time=1.259..1.259 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.233
+               ->  Index Only Scan using events_20261121_tenant_time_idx on events_20261121 events_74 (actual time=1.259..1.259 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.233
+         ->  Partial Aggregate (actual time=1.280..1.280 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.253
+               ->  Index Only Scan using events_20261122_tenant_time_idx on events_20261122 events_75 (actual time=1.280..1.280 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.253
+         ->  Partial Aggregate (actual time=1.190..1.190 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.168
+               ->  Index Only Scan using events_20261123_tenant_time_idx on events_20261123 events_76 (actual time=1.189..1.189 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.168
+         ->  Partial Aggregate (actual time=1.323..1.323 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.296
+               ->  Index Only Scan using events_20261124_tenant_time_idx on events_20261124 events_77 (actual time=1.322..1.322 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.296
+         ->  Partial Aggregate (actual time=0.922..0.923 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=0.883
+               ->  Index Only Scan using events_20261125_tenant_time_idx on events_20261125 events_78 (actual time=0.921..0.921 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=0.883
+         ->  Partial Aggregate (actual time=0.734..0.735 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=0.687
+               ->  Index Only Scan using events_20261126_tenant_time_idx on events_20261126 events_79 (actual time=0.734..0.734 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=0.687
+         ->  Partial Aggregate (actual time=1.082..1.082 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.052
+               ->  Index Only Scan using events_20261127_tenant_time_idx on events_20261127 events_80 (actual time=1.082..1.082 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.052
+         ->  Partial Aggregate (actual time=0.835..0.835 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=0.815
+               ->  Index Only Scan using events_20261128_tenant_time_idx on events_20261128 events_81 (actual time=0.834..0.834 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=0.815
+         ->  Partial Aggregate (actual time=0.772..0.772 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=0.754
+               ->  Index Only Scan using events_20261129_tenant_time_idx on events_20261129 events_82 (actual time=0.772..0.772 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=0.754
+         ->  Partial Aggregate (actual time=4.290..4.290 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=4.268
+               ->  Index Only Scan using events_20261130_tenant_time_idx on events_20261130 events_83 (actual time=4.289..4.289 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=4.268
+         ->  Partial Aggregate (actual time=1.492..1.492 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.469
+               ->  Index Only Scan using events_20261201_tenant_time_idx on events_20261201 events_84 (actual time=1.491..1.492 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.469
+         ->  Partial Aggregate (actual time=1.115..1.115 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=1.097
+               ->  Index Only Scan using events_20261202_tenant_time_idx on events_20261202 events_85 (actual time=1.114..1.114 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=1.097
+         ->  Partial Aggregate (actual time=0.612..0.612 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=0.587
+               ->  Index Only Scan using events_20261203_tenant_time_idx on events_20261203 events_86 (actual time=0.612..0.612 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=0.587
+         ->  Partial Aggregate (actual time=0.697..0.697 rows=1 loops=1)
+               Buffers: shared read=3
+               I/O Timings: shared read=0.679
+               ->  Index Only Scan using events_20261204_tenant_time_idx on events_20261204 events_87 (actual time=0.697..0.697 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared read=3
+                     I/O Timings: shared read=0.679
+         ->  Partial Aggregate (actual time=0.018..0.018 rows=1 loops=1)
+               Buffers: shared hit=3
+               ->  Index Only Scan using events_20261205_tenant_time_idx on events_20261205 events_88 (actual time=0.018..0.018 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared hit=3
+         ->  Partial Aggregate (actual time=0.014..0.015 rows=1 loops=1)
+               Buffers: shared hit=3
+               ->  Index Only Scan using events_20261206_tenant_time_idx on events_20261206 events_89 (actual time=0.014..0.014 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared hit=3
+         ->  Partial Aggregate (actual time=0.014..0.014 rows=1 loops=1)
+               Buffers: shared hit=3
+               ->  Index Only Scan using events_20261207_tenant_time_idx on events_20261207 events_90 (actual time=0.013..0.013 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared hit=3
+         ->  Partial Aggregate (actual time=0.014..0.014 rows=1 loops=1)
+               Buffers: shared hit=3
+               ->  Index Only Scan using events_20261208_tenant_time_idx on events_20261208 events_91 (actual time=0.014..0.014 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared hit=3
+         ->  Partial Aggregate (actual time=4.720..4.721 rows=1 loops=1)
+               Buffers: shared hit=273
+               ->  Index Only Scan using events_20261209_tenant_metric_time_idx on events_20261209 events_92 (actual time=0.022..3.274 rows=70223 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared hit=273
+         ->  Partial Aggregate (actual time=0.037..0.038 rows=1 loops=1)
+               Buffers: shared hit=3
+               ->  Index Only Scan using events_20261210_tenant_time_idx on events_20261210 events_93 (actual time=0.037..0.037 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared hit=3
+         ->  Partial Aggregate (actual time=0.017..0.017 rows=1 loops=1)
+               Buffers: shared hit=3
+               ->  Index Only Scan using events_20261211_tenant_time_idx on events_20261211 events_94 (actual time=0.017..0.017 rows=0 loops=1)
+                     Index Cond: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+                     Heap Fetches: 0
+                     Buffers: shared hit=3
+         ->  Partial Aggregate (actual time=0.026..0.026 rows=1 loops=1)
+               ->  Seq Scan on events_20261212 events_95 (actual time=0.025..0.025 rows=0 loops=1)
+                     Filter: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+         ->  Partial Aggregate (actual time=0.009..0.009 rows=1 loops=1)
+               ->  Seq Scan on events_20261213 events_96 (actual time=0.009..0.009 rows=0 loops=1)
+                     Filter: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+         ->  Partial Aggregate (actual time=0.007..0.007 rows=1 loops=1)
+               ->  Seq Scan on events_20261214 events_97 (actual time=0.006..0.006 rows=0 loops=1)
+                     Filter: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+         ->  Partial Aggregate (actual time=0.009..0.009 rows=1 loops=1)
+               ->  Seq Scan on events_20261215 events_98 (actual time=0.009..0.009 rows=0 loops=1)
+                     Filter: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+         ->  Partial Aggregate (actual time=0.007..0.007 rows=1 loops=1)
+               ->  Seq Scan on events_20261216 events_99 (actual time=0.006..0.006 rows=0 loops=1)
+                     Filter: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+         ->  Partial Aggregate (actual time=0.006..0.007 rows=1 loops=1)
+               ->  Seq Scan on events_20261217 events_100 (actual time=0.006..0.006 rows=0 loops=1)
+                     Filter: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+         ->  Partial Aggregate (actual time=0.006..0.006 rows=1 loops=1)
+               ->  Seq Scan on events_20261218 events_101 (actual time=0.006..0.006 rows=0 loops=1)
+                     Filter: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+         ->  Partial Aggregate (actual time=0.009..0.009 rows=1 loops=1)
+               ->  Seq Scan on events_20261219 events_102 (actual time=0.009..0.009 rows=0 loops=1)
+                     Filter: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+         ->  Partial Aggregate (actual time=0.007..0.007 rows=1 loops=1)
+               ->  Seq Scan on events_default events_103 (actual time=0.006..0.006 rows=0 loops=1)
+                     Filter: ((tenant_id = 1) AND (occurred_at >= date_trunc('day'::text, (now() - '3 days'::interval))) AND (occurred_at < date_trunc('day'::text, (now() - '2 days'::interval))))
+ Planning:
+   Buffers: shared hit=26
+ Planning Time: 1.514 ms
+ Execution Time: 125.757 ms
+(756 rows)
+
+Time: 129.659 ms
+
+============================================================
+Q9  A small tenant: the same dashboard query on thin data.
+============================================================
+                                                                                  QUERY PLAN                                                                                  
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Finalize GroupAggregate (actual time=30.771..30.779 rows=30 loops=1)
+   Group Key: (date_trunc('day'::text, usage_rollup_hourly.bucket_hour, 'UTC'::text))
+   Buffers: shared hit=4 read=160
+   I/O Timings: shared read=28.936
+   ->  Sort (actual time=30.766..30.768 rows=30 loops=1)
+         Sort Key: (date_trunc('day'::text, usage_rollup_hourly.bucket_hour, 'UTC'::text))
+         Sort Method: quicksort  Memory: 26kB
+         Buffers: shared hit=4 read=160
+         I/O Timings: shared read=28.936
+         ->  Append (actual time=19.498..30.758 rows=30 loops=1)
+               Buffers: shared hit=4 read=160
+               I/O Timings: shared read=28.936
+               ->  Partial GroupAggregate (actual time=0.358..0.358 rows=0 loops=1)
+                     Group Key: (date_trunc('day'::text, usage_rollup_hourly.bucket_hour, 'UTC'::text))
+                     Buffers: shared hit=1 read=2
+                     I/O Timings: shared read=0.346
+                     ->  Sort (actual time=0.358..0.358 rows=0 loops=1)
+                           Sort Key: (date_trunc('day'::text, usage_rollup_hourly.bucket_hour, 'UTC'::text))
+                           Sort Method: quicksort  Memory: 25kB
+                           Buffers: shared hit=1 read=2
+                           I/O Timings: shared read=0.346
+                           ->  Index Scan using usage_rollup_hourly_202609_pkey on usage_rollup_hourly_202609 usage_rollup_hourly (actual time=0.356..0.356 rows=0 loops=1)
+                                 Index Cond: ((tenant_id = 450) AND (bucket_hour >= (now() - '30 days'::interval)) AND (bucket_hour < now()))
+                                 Buffers: shared hit=1 read=2
+                                 I/O Timings: shared read=0.346
+               ->  Partial GroupAggregate (actual time=0.307..0.307 rows=0 loops=1)
+                     Group Key: (date_trunc('day'::text, usage_rollup_hourly_1.bucket_hour, 'UTC'::text))
+                     Buffers: shared hit=1 read=2
+                     I/O Timings: shared read=0.285
+                     ->  Sort (actual time=0.307..0.307 rows=0 loops=1)
+                           Sort Key: (date_trunc('day'::text, usage_rollup_hourly_1.bucket_hour, 'UTC'::text))
+                           Sort Method: quicksort  Memory: 25kB
+                           Buffers: shared hit=1 read=2
+                           I/O Timings: shared read=0.285
+                           ->  Index Scan using usage_rollup_hourly_202610_pkey on usage_rollup_hourly_202610 usage_rollup_hourly_1 (actual time=0.299..0.299 rows=0 loops=1)
+                                 Index Cond: ((tenant_id = 450) AND (bucket_hour >= (now() - '30 days'::interval)) AND (bucket_hour < now()))
+                                 Buffers: shared hit=1 read=2
+                                 I/O Timings: shared read=0.285
+               ->  Partial HashAggregate (actual time=18.833..18.837 rows=19 loops=1)
+                     Group Key: date_trunc('day'::text, usage_rollup_hourly_2.bucket_hour, 'UTC'::text)
+                     Batches: 1  Memory Usage: 49kB
+                     Buffers: shared hit=1 read=101
+                     I/O Timings: shared read=17.727
+                     ->  Index Scan using usage_rollup_hourly_202611_pkey on usage_rollup_hourly_202611 usage_rollup_hourly_2 (actual time=0.475..18.618 rows=3405 loops=1)
+                           Index Cond: ((tenant_id = 450) AND (bucket_hour >= (now() - '30 days'::interval)) AND (bucket_hour < now()))
+                           Buffers: shared hit=1 read=101
+                           I/O Timings: shared read=17.727
+               ->  Partial HashAggregate (actual time=11.226..11.228 rows=11 loops=1)
+                     Group Key: date_trunc('day'::text, usage_rollup_hourly_3.bucket_hour, 'UTC'::text)
+                     Batches: 1  Memory Usage: 37kB
+                     Buffers: shared hit=1 read=55
+                     I/O Timings: shared read=10.577
+                     ->  Index Scan using usage_rollup_hourly_202612_pkey on usage_rollup_hourly_202612 usage_rollup_hourly_3 (actual time=1.398..11.109 rows=1962 loops=1)
+                           Index Cond: ((tenant_id = 450) AND (bucket_hour >= (now() - '30 days'::interval)) AND (bucket_hour < now()))
+                           Buffers: shared hit=1 read=55
+                           I/O Timings: shared read=10.577
+               ->  Partial HashAggregate (actual time=0.025..0.025 rows=0 loops=1)
+                     Group Key: date_trunc('day'::text, usage_rollup_hourly_4.bucket_hour, 'UTC'::text)
+                     Batches: 1  Memory Usage: 24kB
+                     ->  Seq Scan on usage_rollup_hourly_default usage_rollup_hourly_4 (actual time=0.024..0.024 rows=0 loops=1)
+                           Filter: ((tenant_id = 450) AND (bucket_hour < now()) AND (bucket_hour >= (now() - '30 days'::interval)))
+ Planning:
+   Buffers: shared hit=1
+ Planning Time: 0.152 ms
+ Execution Time: 30.861 ms
+(65 rows)
+
+Time: 31.256 ms

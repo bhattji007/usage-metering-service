@@ -1,0 +1,103 @@
+Pager usage is off.
+=== Row counts ===========================================
+    table    |  count   
+-------------+----------
+ events      | 50000040
+ rollup rows |  9717951
+ tenants     |      500
+ metrics     |       12
+ ingest_keys |        0
+(5 rows)
+
+
+=== Storage breakdown ====================================
+       parent        | partitions |  heap   | indexes |  total  
+---------------------+------------+---------+---------+---------
+ events              |        104 | 3735 MB | 3442 MB | 7181 MB
+ usage_rollup_hourly |          5 | 1012 MB | 644 MB  | 1656 MB
+ ingest_keys         |         16 | 0 bytes | 256 kB  | 384 kB
+(3 rows)
+
+
+=== Per-index cost =======================================
+          index_name           | partition_indexes |  size   
+-------------------------------+-------------------+---------
+ events_tenant_metric_time_idx |               103 | 1506 MB
+ events_tenant_time_idx        |               103 | 1936 MB
+(2 rows)
+
+
+=== Bytes per row ========================================
+   rows   |  heap   | heap_bytes_per_row | index_bytes_per_row 
+----------+---------+--------------------+---------------------
+ 50000040 | 3735 MB |               78.3 |                72.2
+(1 row)
+
+
+=== Tenant skew (top 10) =================================
+ tenant_id | events  |  pct  
+-----------+---------+-------
+         1 | 6300426 | 12.60
+         2 | 1638116 |  3.28
+         3 | 1147540 |  2.30
+         4 |  914341 |  1.83
+         5 |  772659 |  1.55
+         6 |  673469 |  1.35
+         7 |  604206 |  1.21
+         8 |  548694 |  1.10
+         9 |  504280 |  1.01
+        10 |  468463 |  0.94
+(10 rows)
+
+
+=== Partition pruning sanity =============================
+ event_partitions 
+------------------
+              104
+(1 row)
+
+ rows_in_default_partition 
+---------------------------
+                         0
+(1 row)
+
+
+=== Rollup exactness =====================================
+ raw_count | rollup_count |  raw_quantity  | rollup_quantity 
+-----------+--------------+----------------+-----------------
+  50000040 |     50000040 | 77246359325981 |  77246359325981
+(1 row)
+
+
+=== Top queries by total execution time ==================
+ total_ms | calls |  mean_ms  | cache_hit_pct |                                                query                                                 
+----------+-------+-----------+---------------+------------------------------------------------------------------------------------------------------
+   577953 |   270 |  2140.568 |         100.0 | INSERT INTO events (tenant_id, metric_id, occurred_at, received_at, quantity, properties) SELECT s.t
+   387097 |    90 |  4301.079 |          99.4 | INSERT INTO usage_rollup_hourly (tenant_id, bucket_hour, metric_id, event_count, quantity_sum) SELEC
+    25636 |     1 | 25635.992 |          22.1 | ANALYZE events
+    17862 |     1 | 17861.712 |          39.1 | select to_char(count(*),$1) from events
+    10587 |     1 | 10587.331 |          27.1 | SELECT (SELECT count(*) FROM events) AS raw_count, (SELECT sum(event_count) FROM usage_rollup_hourly
+     6248 |     1 |  6248.316 |           0.0 | SELECT $1 AS table, count(*) FROM events UNION ALL SELECT $2, count(*) FROM usage_rollup_hourly UNIO
+     6245 |     1 |  6245.349 |           5.6 | SELECT count(*)::bigint, sum(quantity)::bigint FROM events
+     5412 |     1 |  5412.167 |          66.7 | SELECT (SELECT count(*) FROM events) AS rows, pg_size_pretty((SELECT sum(pg_relation_size(c.oid)) FR
+     4221 |     1 |  4221.343 |           3.2 | CREATE INDEX IF NOT EXISTS events_20260918_tenant_metric_time_idx ON events_20260918 (tenant_id, met
+     4051 |     1 |  4051.017 |           3.0 | CREATE INDEX IF NOT EXISTS events_20260914_tenant_metric_time_idx ON events_20260914 (tenant_id, met
+     3545 |     1 |  3544.913 |           8.3 | CREATE INDEX IF NOT EXISTS events_20261122_tenant_time_idx ON events_20261122 (tenant_id, occurred_a
+     3262 |     1 |  3261.850 |           4.5 | CREATE INDEX IF NOT EXISTS events_20260913_tenant_metric_time_idx ON events_20260913 (tenant_id, met
+     3255 |     1 |  3254.978 |           8.3 | CREATE INDEX IF NOT EXISTS events_20260918_tenant_time_idx ON events_20260918 (tenant_id, occurred_a
+     3254 |     1 |  3253.971 |           8.2 | CREATE INDEX IF NOT EXISTS events_20260916_tenant_time_idx ON events_20260916 (tenant_id, occurred_a
+     3246 |     1 |  3245.519 |           8.3 | CREATE INDEX IF NOT EXISTS events_20261119_tenant_time_idx ON events_20261119 (tenant_id, occurred_a
+(15 rows)
+
+
+=== Cache hit ratio & checkpoint behaviour ===============
+ heap_cache_hit_pct 
+--------------------
+              95.89
+(1 row)
+
+ num_timed | num_requested | write_time | sync_time | buffers_written 
+-----------+---------------+------------+-----------+-----------------
+         0 |             3 |     178514 |      7088 |           48341
+(1 row)
+
